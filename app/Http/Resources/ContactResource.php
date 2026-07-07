@@ -27,6 +27,7 @@ class ContactResource extends JsonResource
             'name' => $this->name,
             'listed' => $this->listed,
             'is_favorite' => $this->is_favorite,
+            'personal_note' => $this->personal_note,
             'created_at' => DateHelper::getTimestamp($this->created_at),
             'updated_at' => DateHelper::getTimestamp($this->updated_at),
             'links' => [
