@@ -24,9 +24,13 @@ Route::middleware('auth:sanctum')->name('api.')->group(function () {
     // vaults
     Route::apiResource('vaults', VaultController::class);
 
-    // contacts
-    Route::apiResource('vaults.contacts', ContactController::class)
-        ->only('index', 'show')
-        ->middleware('can:vault-viewer,vault')
-        ->middlewareFor('show', 'can:contact-owner,vault,contact');
+    Route::middleware('can:vault-viewer,vault')->group(function () {
+        // contacts
+        Route::apiResource('vaults.contacts', ContactController::class)
+            ->only('index', 'show')
+            ->middlewareFor('show', 'can:contact-owner,vault,contact');
+
+        Route::get('vaults/{vault}/contacts/favorites', [ContactController::class, 'favorites'])
+            ->name('vaults.contacts.favorites');
+    });
 });
