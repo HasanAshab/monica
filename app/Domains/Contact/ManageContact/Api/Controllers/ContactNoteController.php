@@ -8,8 +8,7 @@ use App\Http\Resources\ContactResource;
 use App\Models\Contact;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
-use Knuckles\Scribe\Attributes\BodyParam;
-use Knuckles\Scribe\Attributes\ResponseFromApiResource;
+use Knuckles\Scribe\Attributes\{BodyParam, ResponseFromApiResource};
 
 /**
  * @group Contact management
