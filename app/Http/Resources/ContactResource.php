@@ -26,6 +26,7 @@ class ContactResource extends JsonResource
             'maiden_name' => $this->maiden_name,
             'name' => $this->name,
             'listed' => $this->listed,
+            'is_favorite' => $this->is_favorite,
             'created_at' => DateHelper::getTimestamp($this->created_at),
             'updated_at' => DateHelper::getTimestamp($this->updated_at),
             'links' => [
