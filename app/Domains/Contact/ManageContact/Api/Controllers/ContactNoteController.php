@@ -6,14 +6,14 @@ use App\Domains\Contact\ManageContact\Services\UpdateContactNote;
 use App\Http\Controllers\ApiController;
 use App\Http\Resources\ContactResource;
 use App\Models\Contact;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Request;
-use Knuckles\Scribe\Attributes\{BodyParam, ResponseFromApiResource};
+use Knuckles\Scribe\Attributes\ResponseFromApiResource;
 
 /**
  * @group Contact management
  *
- * @subgroup Note
+ * @subgroup Notes
  */
 class ContactNoteController extends ApiController
 {
@@ -24,11 +24,10 @@ class ContactNoteController extends ApiController
     }
 
     /**
-     * Update personal note.
+     * Update contact note.
      *
      * Updates the personal note for a contact.
      */
-    #[BodyParam('personal_note', 'string', description: 'The personal note content.', required: false)]
     #[ResponseFromApiResource(ContactResource::class, Contact::class)]
     public function update(Request $request, string $vaultId, string $contactId)
     {
