@@ -8,7 +8,7 @@ use App\Models\ContactFeedItem;
 use App\Services\BaseService;
 use Carbon\Carbon;
 
-class SetContactFavorite extends BaseService implements ServiceInterface
+class ToggleFavoriteContactV2 extends BaseService implements ServiceInterface
 {
     private array $data;
 
@@ -22,7 +22,7 @@ class SetContactFavorite extends BaseService implements ServiceInterface
             'vault_id' => 'required|uuid|exists:vaults,id',
             'author_id' => 'required|uuid|exists:users,id',
             'contact_id' => 'required|uuid|exists:contacts,id',
-            'is_favorite' => 'required|boolean',
+            'is_favorite' => 'nullable|boolean',
         ];
     }
 
@@ -46,6 +46,7 @@ class SetContactFavorite extends BaseService implements ServiceInterface
     {
         $this->data = $data;
         $this->validate();
+        $this->prepare();
 
         // Don't perform anything if status is not changed
         if (! $this->setContactFavoriteStatus()) {
@@ -64,6 +65,12 @@ class SetContactFavorite extends BaseService implements ServiceInterface
         $this->validateRules($this->data);
     }
 
+    private function prepare(): void
+    {
+        // Toggle if not provided
+        $this->data['is_favorite'] ??= ! $this->contact->is_favorite;
+    }
+
     private function setContactFavoriteStatus(): bool
     {
         $status = $this->data['is_favorite'];
@@ -71,7 +78,7 @@ class SetContactFavorite extends BaseService implements ServiceInterface
             return false;
         }
 
-        $this->contact->is_favorite = $this->data['is_favorite'];
+        $this->contact->is_favorite = $status;
 
         return true;
     }
