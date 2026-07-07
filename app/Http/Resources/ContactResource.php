@@ -29,7 +29,7 @@ class ContactResource extends JsonResource
             'created_at' => DateHelper::getTimestamp($this->created_at),
             'updated_at' => DateHelper::getTimestamp($this->updated_at),
             'links' => [
-                'self' => route('api.contacts.show', ['vault' => $this->vault_id, 'contact' => $this->id]),
+                'self' => route('api.vaults.contacts.show', ['vault' => $this->vault_id, 'contact' => $this->id]),
             ],
         ];
     }

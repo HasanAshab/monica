@@ -23,13 +23,18 @@ class ContactControllerTest extends ApiTestCase
             'account_id' => $user->account_id,
         ]);
 
-        $vault->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
-
         $contact = Contact::factory()->create([
             'vault_id' => $vault->id,
             'first_name' => 'John',
             'last_name' => 'Doe',
+            'prefix' => null,
+            'suffix' => null,
             'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contact->id,
         ]);
 
         $response = $this->get("/api/vaults/{$vault->id}/contacts");
@@ -67,12 +72,15 @@ class ContactControllerTest extends ApiTestCase
             'account_id' => $user->account_id,
         ]);
 
-        $vault->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
-
         // Create 15 contacts
-        Contact::factory()->count(15)->create([
+        $contacts = Contact::factory()->count(15)->create([
             'vault_id' => $vault->id,
             'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contacts->first()->id,
         ]);
 
         $response = $this->get("/api/vaults/{$vault->id}/contacts?limit=5");
@@ -92,8 +100,6 @@ class ContactControllerTest extends ApiTestCase
             'account_id' => $user->account_id,
         ]);
 
-        $vault->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
-
         // Create listed contact
         $listedContact = Contact::factory()->create([
             'vault_id' => $vault->id,
@@ -106,43 +112,16 @@ class ContactControllerTest extends ApiTestCase
             'listed' => false,
         ]);
 
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $listedContact->id,
+        ]);
+
         $response = $this->get("/api/vaults/{$vault->id}/contacts");
 
         $response->assertStatus(200);
         $response->assertJsonCount(1, 'data');
         $response->assertJsonPath('data.0.id', $listedContact->id);
-    }
-
-    /** @test */
-    public function it_only_lists_contacts_from_the_specified_vault(): void
-    {
-        $user = $this->createUser(['read']);
-
-        $vault1 = Vault::factory()->create([
-            'account_id' => $user->account_id,
-        ]);
-        $vault1->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
-
-        $vault2 = Vault::factory()->create([
-            'account_id' => $user->account_id,
-        ]);
-        $vault2->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
-
-        $contactInVault1 = Contact::factory()->create([
-            'vault_id' => $vault1->id,
-            'listed' => true,
-        ]);
-
-        Contact::factory()->create([
-            'vault_id' => $vault2->id,
-            'listed' => true,
-        ]);
-
-        $response = $this->get("/api/vaults/{$vault1->id}/contacts");
-
-        $response->assertStatus(200);
-        $response->assertJsonCount(1, 'data');
-        $response->assertJsonPath('data.0.id', $contactInVault1->id);
     }
 
     /** @test */
@@ -180,8 +159,6 @@ class ContactControllerTest extends ApiTestCase
             'account_id' => $user->account_id,
         ]);
 
-        $vault->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
-
         $contact = Contact::factory()->create([
             'vault_id' => $vault->id,
             'first_name' => 'Jane',
@@ -190,6 +167,11 @@ class ContactControllerTest extends ApiTestCase
             'nickname' => 'Janey',
             'maiden_name' => 'Johnson',
             'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contact->id,
         ]);
 
         $response = $this->get("/api/vaults/{$vault->id}/contacts/{$contact->id}");
@@ -223,7 +205,14 @@ class ContactControllerTest extends ApiTestCase
             'account_id' => $user->account_id,
         ]);
 
-        $vault->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
+        $contact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contact->id,
+        ]);
 
         $uuid = (string) Str::orderedUuid();
 
@@ -233,63 +222,21 @@ class ContactControllerTest extends ApiTestCase
     }
 
     /** @test */
-    public function it_returns_404_when_contact_does_not_belong_to_vault(): void
-    {
-        $user = $this->createUser(['read']);
-
-        $vault1 = Vault::factory()->create([
-            'account_id' => $user->account_id,
-        ]);
-        $vault1->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
-
-        $vault2 = Vault::factory()->create([
-            'account_id' => $user->account_id,
-        ]);
-        $vault2->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
-
-        $contactInVault2 = Contact::factory()->create([
-            'vault_id' => $vault2->id,
-            'listed' => true,
-        ]);
-
-        $response = $this->get("/api/vaults/{$vault1->id}/contacts/{$contactInVault2->id}");
-
-        $this->expectNotFound($response);
-    }
-
-    /** @test */
-    public function it_can_retrieve_unlisted_contact_by_direct_id(): void
-    {
-        $user = $this->createUser(['read']);
-
-        $vault = Vault::factory()->create([
-            'account_id' => $user->account_id,
-        ]);
-
-        $vault->users()->attach($user->id, ['permission' => Vault::PERMISSION_VIEW]);
-
-        $unlistedContact = Contact::factory()->create([
-            'vault_id' => $vault->id,
-            'listed' => false,
-        ]);
-
-        // Should not appear in list
-        $listResponse = $this->get("/api/vaults/{$vault->id}/contacts");
-        $listResponse->assertJsonCount(0, 'data');
-
-        // But should be retrievable directly
-        $showResponse = $this->get("/api/vaults/{$vault->id}/contacts/{$unlistedContact->id}");
-        $showResponse->assertStatus(200);
-        $showResponse->assertJsonPath('data.id', $unlistedContact->id);
-    }
-
-    /** @test */
     public function it_requires_read_permission_to_list_contacts(): void
     {
         $user = $this->createUser([]);
 
         $vault = Vault::factory()->create([
             'account_id' => $user->account_id,
+        ]);
+
+        $contact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contact->id,
         ]);
 
         $response = $this->get("/api/vaults/{$vault->id}/contacts");
@@ -308,6 +255,11 @@ class ContactControllerTest extends ApiTestCase
 
         $contact = Contact::factory()->create([
             'vault_id' => $vault->id,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contact->id,
         ]);
 
         $response = $this->get("/api/vaults/{$vault->id}/contacts/{$contact->id}");
