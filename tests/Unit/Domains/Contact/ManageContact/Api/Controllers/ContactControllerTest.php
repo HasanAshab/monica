@@ -54,6 +54,7 @@ class ContactControllerTest extends ApiTestCase
                     'name' => 'John Doe',
                     'listed' => true,
                     'is_favorite' => false,
+                    'personal_note' => null,
                     'created_at' => '2018-01-01T00:00:00Z',
                     'updated_at' => '2018-01-01T00:00:00Z',
                     'links' => [
@@ -193,6 +194,7 @@ class ContactControllerTest extends ApiTestCase
                 'name' => $contact->name,
                 'listed' => true,
                 'is_favorite' => false,
+                'personal_note' => null,
                 'created_at' => '2018-01-01T00:00:00Z',
                 'updated_at' => '2018-01-01T00:00:00Z',
                 'links' => [
