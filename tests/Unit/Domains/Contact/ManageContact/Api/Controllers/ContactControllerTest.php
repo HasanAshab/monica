@@ -3,6 +3,7 @@
 namespace Tests\Unit\Domains\Contact\ManageContact\Api\Controllers;
 
 use App\Models\Contact;
+use App\Models\User;
 use App\Models\Vault;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -691,5 +692,243 @@ class ContactControllerTest extends ApiTestCase
         $response->assertStatus(200);
         $response->assertJsonCount(1, 'data');
         $response->assertJsonPath('data.0.id', $listedFavorite->id);
+    }
+
+    /** @test */
+    public function it_sorts_contacts_by_first_name_ascending(): void
+    {
+        $user = $this->createUser(['read']);
+        $user->name_order = '%first_name% %last_name%';
+        $user->contact_sort_order = User::CONTACT_SORT_ORDER_ASC;
+        $user->save();
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create contacts in non-alphabetical order
+        $charlie = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Charlie',
+            'last_name' => 'Smith',
+            'listed' => true,
+        ]);
+
+        $alice = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'last_name' => 'Johnson',
+            'listed' => true,
+        ]);
+
+        $bob = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Bob',
+            'last_name' => 'Williams',
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $alice->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(3, 'data');
+        // Should be sorted Alice, Bob, Charlie
+        $response->assertJsonPath('data.0.first_name', 'Alice');
+        $response->assertJsonPath('data.1.first_name', 'Bob');
+        $response->assertJsonPath('data.2.first_name', 'Charlie');
+    }
+
+    /** @test */
+    public function it_sorts_contacts_by_last_name_descending(): void
+    {
+        $user = $this->createUser(['read']);
+        $user->name_order = '%last_name% %first_name%';
+        $user->contact_sort_order = User::CONTACT_SORT_ORDER_DESC;
+        $user->save();
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        $alice = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'last_name' => 'Anderson',
+            'listed' => true,
+        ]);
+
+        $bob = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Bob',
+            'last_name' => 'Miller',
+            'listed' => true,
+        ]);
+
+        $charlie = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Charlie',
+            'last_name' => 'Wilson',
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $alice->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(3, 'data');
+        // Should be sorted Wilson, Miller, Anderson (descending)
+        $response->assertJsonPath('data.0.last_name', 'Wilson');
+        $response->assertJsonPath('data.1.last_name', 'Miller');
+        $response->assertJsonPath('data.2.last_name', 'Anderson');
+    }
+
+    /** @test */
+    public function it_sorts_contacts_by_last_updated_at_by_default(): void
+    {
+        Carbon::setTestNow(Carbon::create(2018, 1, 1));
+        $user = $this->createUser(['read']);
+        $user->contact_sort_order = User::CONTACT_SORT_ORDER_LAST_UPDATED;
+        $user->save();
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        $oldest = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Oldest',
+            'listed' => true,
+            'last_updated_at' => Carbon::create(2018, 1, 1),
+        ]);
+
+        Carbon::setTestNow(Carbon::create(2018, 1, 2));
+        $middle = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Middle',
+            'listed' => true,
+            'last_updated_at' => Carbon::create(2018, 1, 2),
+        ]);
+
+        Carbon::setTestNow(Carbon::create(2018, 1, 3));
+        $newest = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Newest',
+            'listed' => true,
+            'last_updated_at' => Carbon::create(2018, 1, 3),
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $oldest->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(3, 'data');
+        // Should be sorted by last_updated_at desc (newest first)
+        $response->assertJsonPath('data.0.first_name', 'Newest');
+        $response->assertJsonPath('data.1.first_name', 'Middle');
+        $response->assertJsonPath('data.2.first_name', 'Oldest');
+    }
+
+    /** @test */
+    public function it_combines_sorting_with_favorite_filter(): void
+    {
+        $user = $this->createUser(['read']);
+        $user->name_order = '%first_name% %last_name%';
+        $user->contact_sort_order = User::CONTACT_SORT_ORDER_ASC;
+        $user->save();
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create favorite contacts
+        $charlie = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Charlie',
+            'last_name' => 'Favorite',
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        $alice = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'last_name' => 'Favorite',
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create non-favorite contact (should not appear)
+        Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Bob',
+            'last_name' => 'Regular',
+            'is_favorite' => false,
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $alice->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts?favorite=1");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(2, 'data');
+        // Should be sorted Alice, Charlie (favorites only, ascending)
+        $response->assertJsonPath('data.0.first_name', 'Alice');
+        $response->assertJsonPath('data.1.first_name', 'Charlie');
+    }
+
+    /** @test */
+    public function it_combines_sorting_with_pagination(): void
+    {
+        $user = $this->createUser(['read']);
+        $user->name_order = '%first_name% %last_name%';
+        $user->contact_sort_order = User::CONTACT_SORT_ORDER_ASC;
+        $user->save();
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create 15 contacts with alphabetical names
+        $contacts = collect();
+        foreach (range('A', 'O') as $letter) {
+            $contact = Contact::factory()->create([
+                'vault_id' => $vault->id,
+                'first_name' => $letter.'Person',
+                'listed' => true,
+            ]);
+            $contacts->push($contact);
+        }
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contacts->first()->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts?limit=5");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(5, 'data');
+        // First page should have APerson, BPerson, CPerson, DPerson, EPerson
+        $response->assertJsonPath('data.0.first_name', 'APerson');
+        $response->assertJsonPath('data.4.first_name', 'EPerson');
+        $this->assertEquals(5, $response->json('meta.per_page'));
+        $this->assertEquals(15, $response->json('meta.total'));
     }
 }
