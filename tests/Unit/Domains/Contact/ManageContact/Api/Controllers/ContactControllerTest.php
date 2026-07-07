@@ -448,4 +448,248 @@ class ContactControllerTest extends ApiTestCase
 
         $this->expectNotFound($response);
     }
+
+    /** @test */
+    public function it_filters_contacts_by_favorite_status(): void
+    {
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create favorite contact
+        $favoriteContact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'last_name' => 'Favorite',
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create non-favorite contact
+        Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Bob',
+            'last_name' => 'Regular',
+            'is_favorite' => false,
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $favoriteContact->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts?favorite=1");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(1, 'data');
+        $response->assertJsonPath('data.0.id', $favoriteContact->id);
+        $response->assertJsonPath('data.0.is_favorite', true);
+    }
+
+    /** @test */
+    public function it_returns_all_contacts_when_favorite_filter_is_not_set(): void
+    {
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create favorite contact
+        $favoriteContact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create non-favorite contact
+        $regularContact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'is_favorite' => false,
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $favoriteContact->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(2, 'data');
+    }
+
+    /** @test */
+    public function it_returns_all_contacts_when_favorite_filter_is_0(): void
+    {
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create favorite contact
+        $favoriteContact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create non-favorite contact
+        $regularContact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'is_favorite' => false,
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $favoriteContact->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts?favorite=0");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(2, 'data');
+    }
+
+    /** @test */
+    public function it_combines_search_with_favorite_filter(): void
+    {
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create favorite contact with searchable name
+        $favoriteAlice = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'last_name' => 'Smith',
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create favorite contact without matching name
+        Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Bob',
+            'last_name' => 'Johnson',
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create non-favorite contact with matching name
+        Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'last_name' => 'Brown',
+            'is_favorite' => false,
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $favoriteAlice->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts?search=Alice&favorite=1");
+
+        $response->assertStatus(200);
+        // Should only return favorite Alice, not regular Alice
+        $response->assertJsonCount(1, 'data');
+        $response->assertJsonPath('data.0.id', $favoriteAlice->id);
+        $response->assertJsonPath('data.0.first_name', 'Alice');
+        $response->assertJsonPath('data.0.is_favorite', true);
+    }
+
+    /** @test */
+    public function it_searches_contacts_without_favorite_filter(): void
+    {
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create contact with searchable name (favorite)
+        $favoriteAlice = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'last_name' => 'Smith',
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create contact with searchable name (non-favorite)
+        $regularAlice = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'last_name' => 'Brown',
+            'is_favorite' => false,
+            'listed' => true,
+        ]);
+
+        // Create contact with different name
+        Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Bob',
+            'last_name' => 'Johnson',
+            'is_favorite' => false,
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $favoriteAlice->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts?search=Alice");
+
+        $response->assertStatus(200);
+        // Should return both Alices
+        $response->assertJsonCount(2, 'data');
+    }
+
+    /** @test */
+    public function it_only_filters_listed_contacts_with_favorite_filter(): void
+    {
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create listed favorite contact
+        $listedFavorite = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create unlisted favorite contact (archived)
+        Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Bob',
+            'is_favorite' => true,
+            'listed' => false,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $listedFavorite->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts?favorite=1");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(1, 'data');
+        $response->assertJsonPath('data.0.id', $listedFavorite->id);
+    }
 }
