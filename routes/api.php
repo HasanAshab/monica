@@ -25,12 +25,13 @@ Route::middleware('auth:sanctum')->name('api.')->group(function () {
     Route::apiResource('vaults', VaultController::class);
 
     Route::middleware('can:vault-viewer,vault')->group(function () {
+        // Get favorite contacts
+        Route::get('vaults/{vault}/contacts/favorites', [ContactController::class, 'favorites'])
+            ->name('vaults.contacts.favorites');
+
         // contacts
         Route::apiResource('vaults.contacts', ContactController::class)
             ->only('index', 'show')
             ->middlewareFor('show', 'can:contact-owner,vault,contact');
-
-        Route::get('vaults/{vault}/contacts/favorites', [ContactController::class, 'favorites'])
-            ->name('vaults.contacts.favorites');
     });
 });
