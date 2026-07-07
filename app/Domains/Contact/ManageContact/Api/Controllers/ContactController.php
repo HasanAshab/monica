@@ -20,7 +20,7 @@ class ContactController extends ApiController
 {
     public function __construct()
     {
-        $this->middleware('abilities:read')->only(['index', 'show']);
+        $this->middleware('abilities:read');
         parent::__construct();
     }
 
@@ -65,5 +65,22 @@ class ContactController extends ApiController
         ]);
 
         return new ContactResource($contact);
+    }
+
+    /**
+     * List favorite contacts.
+     *
+     * Get all favorite contacts in a vault.
+     */
+    #[QueryParam('limit', 'int', description: 'A limit on the number of objects to be returned. Limit can range between 1 and 100, and the default is 10.', required: false, example: 10)]
+    #[ResponseFromApiResource(ContactResource::class, Contact::class, collection: true)]
+    public function favorites(Vault $vault)
+    {
+        $contacts = $vault->contacts()
+            ->where('listed', true)
+            ->where('is_favorite', true)
+            ->paginate($this->getLimitPerPage());
+
+        return ContactResource::collection($contacts);
     }
 }
