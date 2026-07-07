@@ -31,6 +31,7 @@ class ContactController extends ApiController
      */
     #[QueryParam('limit', 'int', description: 'A limit on the number of objects to be returned. Limit can range between 1 and 100, and the default is 10.', required: false, example: 10)]
     #[QueryParam('search', 'string', description: 'Search contacts by name.', required: false, example: 'john')]
+    #[QueryParam('favorite', 'int', description: 'Filter by favorite contacts (1 for favorites only).', required: false, example: 1)]
     #[ResponseFromApiResource(ContactResource::class, Contact::class, collection: true)]
     public function index(Request $request, Vault $vault)
     {
@@ -42,6 +43,10 @@ class ContactController extends ApiController
         } else {
             // without search
             $query = $vault->contacts()->where('listed', true);
+        }
+
+        if ($request->has('favorite') && $request->input('favorite') == 1) {
+            $query->where('is_favorite', true);
         }
 
         $contacts = $query->paginate($this->getLimitPerPage());
