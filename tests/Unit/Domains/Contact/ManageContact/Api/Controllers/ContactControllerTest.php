@@ -5,6 +5,7 @@ namespace Tests\Unit\Domains\Contact\ManageContact\Api\Controllers;
 use App\Models\Contact;
 use App\Models\Vault;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
@@ -131,13 +132,14 @@ class ContactControllerTest extends ApiTestCase
 
         $uuid = (string) Str::orderedUuid();
 
+        $this->expectException(ModelNotFoundException::class);
         $response = $this->get("/api/vaults/$uuid/contacts");
 
         $this->expectNotFound($response);
     }
 
     /** @test */
-    public function it_returns_404_when_vault_does_not_belong_to_account(): void
+    public function it_returns_403_when_vault_does_not_belong_to_account(): void
     {
         $user = $this->createUser(['read']);
 
@@ -146,7 +148,7 @@ class ContactControllerTest extends ApiTestCase
 
         $response = $this->get("/api/vaults/{$otherVault->id}/contacts");
 
-        $this->expectNotFound($response);
+        $response->assertForbidden();
     }
 
     /** @test */
@@ -216,6 +218,7 @@ class ContactControllerTest extends ApiTestCase
 
         $uuid = (string) Str::orderedUuid();
 
+        $this->expectException(ModelNotFoundException::class);
         $response = $this->get("/api/vaults/{$vault->id}/contacts/$uuid");
 
         $this->expectNotFound($response);
