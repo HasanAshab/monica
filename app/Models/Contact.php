@@ -78,6 +78,7 @@ class Contact extends VCardResource
         'listed' => 'boolean',
         'show_quick_facts' => 'boolean',
         'last_updated_at' => 'datetime',
+        'is_favorite' => 'boolean',
     ];
 
     /**
