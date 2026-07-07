@@ -96,6 +96,7 @@ class Contact extends VCardResource
             'middle_name' => $this->middle_name ?? '',
             'nickname' => $this->nickname ?? '',
             'maiden_name' => $this->maiden_name ?? '',
+            'personal_note' => $this->personal_note ?? '',
         ]);
     }
 
