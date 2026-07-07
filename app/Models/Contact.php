@@ -65,6 +65,7 @@ class Contact extends VCardResource
         'prefix',
         'suffix',
         'is_favorite',
+        'personal_note',
     ];
 
     /**
