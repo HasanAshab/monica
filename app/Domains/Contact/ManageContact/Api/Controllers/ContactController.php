@@ -2,6 +2,7 @@
 
 namespace App\Domains\Contact\ManageContact\Api\Controllers;
 
+use App\Domains\Contact\ManageContact\Services\GetContactStatistics;
 use App\Domains\Contact\ManageContact\Services\UpdateContactView;
 use App\Http\Controllers\ApiController;
 use App\Http\Resources\ContactResource;
@@ -108,5 +109,23 @@ class ContactController extends ApiController
             ->paginate($this->getLimitPerPage());
 
         return ContactResource::collection($contacts);
+    }
+
+    /**
+     * Get contact statistics.
+     *
+     * Get statistical information about contacts in a vault.
+     */
+    public function stats(Vault $vault)
+    {
+        $statistics = (new GetContactStatistics)->execute([
+            'account_id' => Auth::user()->account_id,
+            'vault_id' => $vault->id,
+            'author_id' => Auth::id(),
+        ]);
+
+        return response()->json([
+            'data' => $statistics,
+        ]);
     }
 }
