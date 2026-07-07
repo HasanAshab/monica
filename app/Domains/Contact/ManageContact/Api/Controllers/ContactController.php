@@ -9,7 +9,6 @@ use App\Models\Contact;
 use App\Models\Vault;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
 use Knuckles\Scribe\Attributes\{QueryParam,ResponseFromApiResource};
 
 /**
@@ -35,8 +34,6 @@ class ContactController extends ApiController
     #[ResponseFromApiResource(ContactResource::class, Contact::class, collection: true)]
     public function index(Request $request, Vault $vault)
     {
-        Gate::authorize('vault-viewer', $vault);
-
         // Use Scout search if search parameter is provided
         if ($request->has('search') && $request->input('search')) {
             $query = Contact::search($request->input('search'))
@@ -60,9 +57,6 @@ class ContactController extends ApiController
     #[ResponseFromApiResource(ContactResource::class, Contact::class)]
     public function show(Vault $vault, Contact $contact)
     {
-        Gate::authorize('vault-viewer', $vault);
-        Gate::authorize('contact-owner', [$vault, $contact]);
-
         (new UpdateContactView)->execute([
             'account_id' => Auth::user()->account_id,
             'vault_id' => $vault->id,

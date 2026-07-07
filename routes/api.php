@@ -25,5 +25,8 @@ Route::middleware('auth:sanctum')->name('api.')->group(function () {
     Route::apiResource('vaults', VaultController::class);
 
     // contacts
-    Route::apiResource('vaults.contacts', ContactController::class)->only('index', 'show');
+    Route::apiResource('vaults.contacts', ContactController::class)
+        ->only('index', 'show')
+        ->middleware('can:vault-viewer,vault')
+        ->middlewareFor('show', 'can:contact-owner,vault,contact');
 });
