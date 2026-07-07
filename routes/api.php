@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Contact\ManageContact\Api\Controllers\ContactController;
+use App\Domains\Contact\ManageContact\Api\Controllers\ContactFavoriteController;
 use App\Domains\Settings\ManageUsers\Api\Controllers\UserController;
 use App\Domains\Vault\ManageVault\Api\Controllers\VaultController;
 use Illuminate\Support\Facades\Route;
@@ -25,7 +26,7 @@ Route::middleware('auth:sanctum')->name('api.')->group(function () {
     Route::apiResource('vaults', VaultController::class);
 
     Route::middleware('can:vault-viewer,vault')->group(function () {
-        // Get favorite contacts
+        // favorite contacts list
         Route::get('vaults/{vault}/contacts/favorites', [ContactController::class, 'favorites'])
             ->name('vaults.contacts.favorites');
 
@@ -33,5 +34,12 @@ Route::middleware('auth:sanctum')->name('api.')->group(function () {
         Route::apiResource('vaults.contacts', ContactController::class)
             ->only('index', 'show')
             ->middlewareFor('show', 'can:contact-owner,vault,contact');
+
+        // favorite contacts management
+        Route::apiSingleton('vaults.contacts.favorite', ContactFavoriteController::class)
+            ->only('store', 'update', 'destroy')
+            ->creatable()
+            ->destroyable()
+            ->middleware('can:contact-owner,vault,contact');
     });
 });
