@@ -31,6 +31,7 @@ class ContactControllerTest extends ApiTestCase
             'prefix' => null,
             'suffix' => null,
             'listed' => true,
+            'is_favorite' => false,
         ]);
 
         $vault->users()->attach($user->id, [
@@ -52,6 +53,7 @@ class ContactControllerTest extends ApiTestCase
                     'maiden_name' => $contact->maiden_name,
                     'name' => 'John Doe',
                     'listed' => true,
+                    'is_favorite' => false,
                     'created_at' => '2018-01-01T00:00:00Z',
                     'updated_at' => '2018-01-01T00:00:00Z',
                     'links' => [
@@ -169,6 +171,7 @@ class ContactControllerTest extends ApiTestCase
             'nickname' => 'Janey',
             'maiden_name' => 'Johnson',
             'listed' => true,
+            'is_favorite' => false,
         ]);
 
         $vault->users()->attach($user->id, [
@@ -189,6 +192,7 @@ class ContactControllerTest extends ApiTestCase
                 'maiden_name' => 'Johnson',
                 'name' => $contact->name,
                 'listed' => true,
+                'is_favorite' => false,
                 'created_at' => '2018-01-01T00:00:00Z',
                 'updated_at' => '2018-01-01T00:00:00Z',
                 'links' => [
