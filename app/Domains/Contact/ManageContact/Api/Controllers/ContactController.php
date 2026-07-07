@@ -2,10 +2,14 @@
 
 namespace App\Domains\Contact\ManageContact\Api\Controllers;
 
+use App\Domains\Contact\ManageContact\Services\UpdateContactView;
 use App\Http\Controllers\ApiController;
 use App\Http\Resources\ContactResource;
 use App\Models\Contact;
+use App\Models\Vault;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Knuckles\Scribe\Attributes\{QueryParam,ResponseFromApiResource};
 
 /**
@@ -29,15 +33,14 @@ class ContactController extends ApiController
     #[QueryParam('limit', 'int', description: 'A limit on the number of objects to be returned. Limit can range between 1 and 100, and the default is 10.', required: false, example: 10)]
     #[QueryParam('search', 'string', description: 'Search contacts by name.', required: false, example: 'john')]
     #[ResponseFromApiResource(ContactResource::class, Contact::class, collection: true)]
-    public function index(Request $request, string $vaultId)
+    public function index(Request $request, Vault $vault)
     {
-        $vault = $request->user()->account->vaults()
-            ->findOrFail($vaultId);
+        Gate::authorize('vault-viewer', $vault);
 
         // Use Scout search if search parameter is provided
         if ($request->has('search') && $request->input('search')) {
             $query = Contact::search($request->input('search'))
-                ->where('vault_id', $vaultId)
+                ->where('vault_id', $vault->id)
                 ->where('listed', 1);
         } else {
             // without search
@@ -55,10 +58,17 @@ class ContactController extends ApiController
      * Get a specific contact object.
      */
     #[ResponseFromApiResource(ContactResource::class, Contact::class)]
-    public function show(Request $request, string $vaultId, string $contactId)
+    public function show(Vault $vault, Contact $contact)
     {
-        $vault = $request->user()->account->vaults()->findOrFail($vaultId);
-        $contact = $vault->contacts()->findOrFail($contactId);
+        Gate::authorize('vault-viewer', $vault);
+        Gate::authorize('contact-owner', [$vault, $contact]);
+
+        (new UpdateContactView)->execute([
+            'account_id' => Auth::user()->account_id,
+            'vault_id' => $vault->id,
+            'author_id' => Auth::id(),
+            'contact_id' => $contact->id,
+        ]);
 
         return new ContactResource($contact);
     }
