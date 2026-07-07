@@ -28,6 +28,10 @@ Route::middleware('auth:sanctum')->name('api.')->group(function () {
 
     // contacts
     Route::middleware('can:vault-viewer,vault')->group(function () {
+        // contact statistics
+        Route::get('vaults/{vault}/contacts/stats', [ContactController::class, 'stats'])
+            ->name('vaults.contacts.stats');
+
         // favorite contacts list
         Route::get('vaults/{vault}/contacts/favorites', [ContactController::class, 'favorites'])
             ->name('vaults.contacts.favorites');
