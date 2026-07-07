@@ -273,4 +273,177 @@ class ContactControllerTest extends ApiTestCase
 
         $response->assertStatus(403);
     }
+
+    /** @test */
+    public function it_gets_a_list_of_favorite_contacts(): void
+    {
+        Carbon::setTestNow(Carbon::create(2018, 1, 1));
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create favorite contact
+        $favoriteContact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Alice',
+            'last_name' => 'Favorite',
+            'prefix' => null,
+            'suffix' => null,
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create non-favorite contact
+        Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'first_name' => 'Bob',
+            'last_name' => 'Regular',
+            'is_favorite' => false,
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $favoriteContact->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts/favorites");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(1, 'data');
+        $response->assertJsonPath('data.0.id', $favoriteContact->id);
+        $response->assertJsonPath('data.0.first_name', 'Alice');
+        $response->assertJsonPath('data.0.last_name', 'Favorite');
+        $response->assertJsonPath('data.0.is_favorite', true);
+    }
+
+    /** @test */
+    public function it_gets_favorite_contacts_with_pagination(): void
+    {
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create 15 favorite contacts
+        $contacts = Contact::factory()->count(15)->create([
+            'vault_id' => $vault->id,
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contacts->first()->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts/favorites?limit=5");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(5, 'data');
+        $this->assertEquals(5, $response->json('meta.per_page'));
+        $this->assertEquals(15, $response->json('meta.total'));
+    }
+
+    /** @test */
+    public function it_only_returns_listed_favorite_contacts(): void
+    {
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create listed favorite contact
+        $listedFavorite = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'is_favorite' => true,
+            'listed' => true,
+        ]);
+
+        // Create unlisted favorite contact (archived)
+        Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'is_favorite' => true,
+            'listed' => false,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $listedFavorite->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts/favorites");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(1, 'data');
+        $response->assertJsonPath('data.0.id', $listedFavorite->id);
+    }
+
+    /** @test */
+    public function it_returns_empty_list_when_no_favorites_exist(): void
+    {
+        $user = $this->createUser(['read']);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        // Create only non-favorite contacts
+        $contact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'is_favorite' => false,
+            'listed' => true,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contact->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts/favorites");
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(0, 'data');
+        $this->assertEquals(0, $response->json('meta.total'));
+    }
+
+    /** @test */
+    public function it_requires_read_permission_to_list_favorites(): void
+    {
+        $user = $this->createUser([]);
+
+        $vault = Vault::factory()->create([
+            'account_id' => $user->account_id,
+        ]);
+
+        $contact = Contact::factory()->create([
+            'vault_id' => $vault->id,
+        ]);
+
+        $vault->users()->attach($user->id, [
+            'permission' => Vault::PERMISSION_VIEW,
+            'contact_id' => $contact->id,
+        ]);
+
+        $response = $this->get("/api/vaults/{$vault->id}/contacts/favorites");
+
+        $response->assertStatus(403);
+    }
+
+    /** @test */
+    public function it_returns_404_when_vault_does_not_exist_for_favorites(): void
+    {
+        $this->createUser(['read']);
+
+        $uuid = (string) Str::orderedUuid();
+
+        $this->expectException(ModelNotFoundException::class);
+        $response = $this->get("/api/vaults/$uuid/contacts/favorites");
+
+        $this->expectNotFound($response);
+    }
 }
