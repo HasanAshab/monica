@@ -36,26 +36,24 @@ class ContactController extends ApiController
     #[ResponseFromApiResource(ContactResource::class, Contact::class, collection: true)]
     public function index(Request $request, Vault $vault)
     {
-        // Use Scout search if search parameter is provided
-        if ($request->has('search') && $request->input('search')) {
+        $isSearching = $request->has('search') && $request->input('search');
+
+        // Initialize query with Scout search or Eloquent
+        if ($isSearching) {
             $query = Contact::search($request->input('search'))
                 ->where('vault_id', $vault->id)
                 ->where('listed', 1);
-
-            if ($request->has('favorite') && $request->input('favorite') == 1) {
-                $query->where('is_favorite', true);
-            }
-
-            $contacts = $query->paginate($this->getLimitPerPage());
         } else {
-            // without search
             $query = $vault->contacts()->where('listed', true);
+        }
 
-            if ($request->has('favorite') && $request->input('favorite') == 1) {
-                $query->where('is_favorite', true);
-            }
+        // Apply favorite filter
+        if ($request->has('favorite') && $request->input('favorite') == 1) {
+            $query->where('is_favorite', true);
+        }
 
-            // Apply sorting based on user preferences
+        // Apply sorting only for non-search queries (Scout doesn't support orderBy)
+        if (! $isSearching) {
             $column_to_order = preg_replace('/^%([a-z_]+)%.*$/', '$1', Auth::user()->name_order);
 
             switch (Auth::user()->contact_sort_order) {
@@ -69,9 +67,10 @@ class ContactController extends ApiController
                     $query = $query->orderBy('last_updated_at', 'desc');
                     break;
             }
-
-            $contacts = $query->paginate($this->getLimitPerPage());
         }
+
+        // Paginate and return results
+        $contacts = $query->paginate($this->getLimitPerPage());
 
         return ContactResource::collection($contacts);
     }
